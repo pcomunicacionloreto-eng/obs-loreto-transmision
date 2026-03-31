@@ -1,0 +1,9 @@
+:root{
+  --ok:#16a34a;
+  --warn:#f59e0b;
+  --bad:#dc2626;
+  --muted:#6b7280;
+  --ring:rgba(0,0,0,.1);
+}
+
+/* … (CSS completo exactamente igual al entregado antes) … */

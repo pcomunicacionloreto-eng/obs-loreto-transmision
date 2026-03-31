@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Estado OBS</title>
+  <link rel="stylesheet" href="obs-status.css">
+</head>
+<body>
+
+<div class="obs-status" data-state="idle" id="obsStatus" role="status">
+  <span class="dot"></span>
+  <span class="label" id="obsLabel">Cargando…</span>
+  <span class="meta" id="obsMeta"></span>
+</div>
+
+<div style="margin-top:16px">
+  <button onclick="startStream()">Iniciar</button>
+  <button onclick="stopStream()">Detener</button>
+</div>
+
+<script src="obs-status.js"></script>
+</body>
+</html>

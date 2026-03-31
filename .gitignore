@@ -1,0 +1,13 @@
+# Credenciales - NUNCA subir
+config/telegram.php
+.env
+*.env
+
+# Dependencias (se reinstalan con composer)
+vendor/
+
+# Logs
+*.log
+
+# Archivos de configuración sensibles
+config/security.php

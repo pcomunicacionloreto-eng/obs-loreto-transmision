@@ -1,0 +1,100 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * stream-start.php
+ *
+ * Inicia la transmisión en OBS vía WebSocket.
+ *
+ * Importante:
+ * - CLI / cron: el exit code es la verdad.
+ *   - exit(0) si ok=true
+ *   - exit(1) si ok=false
+ * - HTTP: sigue devolviendo JSON y (en caso de error) HTTP 500.
+ *
+ * Robustez:
+ * - Retry de conexión por si OBS/WebSocket está arrancando.
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+
+$payload = [
+    'ok' => false,
+    'action' => 'StartStream',
+    'time' => date('c'),
+];
+
+// Ajustes de retry (evita "Connection refused" puntuales)
+$MAX_RETRIES = 10;          // intentos
+$SLEEP_MS    = 300;         // espera entre intentos (ms)
+
+try {
+    /*
+    require __DIR__ . '/../lib/auth.php';
+    require_api_token();
+    */
+
+    $obsCfg = require __DIR__ . '/../config/obs.php';
+    require __DIR__ . '/../lib/obsws.php';
+
+    $lastErr = null;
+
+    // Intentar crear cliente y/o "tocar" el WS con reintentos
+    for ($i = 1; $i <= $MAX_RETRIES; $i++) {
+        try {
+            $obs = new ObsWs(
+                (string)$obsCfg['host'],
+                (int)$obsCfg['port'],
+                (string)$obsCfg['password'],
+                (int)($obsCfg['rpcVersion'] ?? 1)
+            );
+
+            // Llamada ligera para validar que el WS responde
+            // (si falla, lanzará excepción y entrará al catch interno)
+            $obs->isStreaming();
+
+            // Si llegamos aquí, conexión OK
+            $lastErr = null;
+            break;
+
+        } catch (Throwable $e) {
+            $lastErr = $e;
+
+            // Espera antes de reintentar (excepto en el último intento)
+            if ($i < $MAX_RETRIES) {
+                usleep($SLEEP_MS * 1000);
+                continue;
+            }
+        }
+    }
+
+    if ($lastErr) {
+        throw $lastErr; // ya agotamos retries
+    }
+
+    // Evitar error si ya está emitiendo
+    if ($obs->isStreaming()) {
+        $payload['ok'] = true;
+        $payload['note'] = 'Ya estaba emitiendo';
+
+        echo json_encode($payload, JSON_UNESCAPED_SLASHES);
+        exit(0);
+    }
+
+    // Intentar iniciar transmisión
+    $obs->startStream();
+
+    $payload['ok'] = true;
+
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES);
+    exit(0);
+
+} catch (Throwable $e) {
+    http_response_code(500);
+
+    $payload['ok'] = false;
+    $payload['error'] = $e->getMessage();
+
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES);
+    exit(1);
+}
